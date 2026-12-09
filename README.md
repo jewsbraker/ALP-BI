@@ -6,35 +6,18 @@
 
 Pipeline *end-to-end* Business Intelligence menggunakan data resmi **Badan Pusat Statistik (BPS)** untuk mendukung pengambilan keputusan strategis **Head of Food Availability — Badan Pangan Nasional (Bapanas)**.
 
-> **File Workbook Tableau (`dashboard_padi.twb`) tersedia langsung di repositori ini** beserta skrip generatornya (`generate_tableau.py`), laporan Excel (`hasil_analisis_4A_python.xlsx`), dan dataset bersih (`merged_dataset_padi.csv`) sehingga dapat langsung dibuka dan dieksplorasi secara interaktif di Tableau Desktop maupun Tableau Public.
+> **Integrasi Tableau Tersedia di Repositori Ini:** Gunakan file Tableau Data Source **`Padi_BPS_2021_2025.tds`** (lengkap dengan seluruh *Calculated Fields* & *Geographic Roles* siap pakai) dan ikuti panduan lengkap pembuatan visualisasi Q1–Q4 pada **[`TABLEAU_TUTORIAL.md`](TABLEAU_TUTORIAL.md)**.
 
 ---
 
 ## Ringkasan Eksekutif (*Executive Summary*)
 - **Kinerja Produksi Tahun 2025:** Produksi padi nasional mencapai **60.21 juta ton GKG** (**+13.29% YoY**) dengan produktivitas agregat **53.18 kuintal/ha**.
-- **Konsentrasi Geografis Tinggi:** Pulau Jawa menyumbang **55.19%** total produksi padi nasional sepanjang 2021–2025, menciptakan kerentanan rantai pasok terhadap gangguan iklim dan konversi lahan di Pulau Jawa.
-- **Kualitas & Tata Kelola Data:** Dataset `merged_dataset_padi.csv` (**182 baris**, **22 kolom**) dilengkapi flag komparabilitas pemekaran 4 DOB Papua (2023) dan pembobotan rasio agregat.
+- **Konsentrasi Geografis Tinggi:** Pulau Jawa menyumbang **55.19%** total produksi padi nasional sepanjang 2021–2025.
+- **Deliverable Lengkap:** Mencakup notebook analisis (`AFL3_Topic4A_EDA_and_Analysis.ipynb`), dataset bersih (`merged_dataset_padi.csv`), laporan Excel (`hasil_analisis_4A_python.xlsx`), sumber data Tableau (`Padi_BPS_2021_2025.tds`), serta panduan visualisasi (`TABLEAU_TUTORIAL.md`).
 
 ---
 
-## 1. Konteks Bisnis & Pertanyaan Analitis (Q1–Q4)
-- **Stakeholder:** *Head of Food Availability* — Badan Pangan Nasional (Bapanas).
-- **Q1 (Tren Nasional):** Dinamika luas panen, produksi gabah (GKG), dan produktivitas nasional periode 2021–2025.
-- **Q2 (Konsentrasi Geografis):** Tingkat ketergantungan pasokan beras nasional terhadap Pulau Jawa vs wilayah luar Jawa.
-- **Q3 (Kinerja Provinsi & Anomali):** Provinsi motor produksi utama serta penanganan anomali pemekaran wilayah Papua (2023).
-- **Q4 (Kecukupan Pangan Lokal):** Pemetaan provinsi surplus vs defisit berdasarkan rasio produksi padi per kapita.
-
----
-
-## 2. Metodologi & Tata Kelola Data (*Data Governance*)
-Dataset `merged_dataset_padi.csv` menggabungkan 5 sumber data resmi BPS (2021–2025) pada tingkat *grain* **`Provinsi x Tahun`** (kamus data tersedia di `merged_dataset_padi_documentation.xlsx`):
-- **Agregasi Rasio Terbobot:** Produktivitas agregat dihitung dengan `(SUM(Produksi) * 10) / SUM(Luas Panen)` dan produksi per kapita dengan `SUM(Produksi) / SUM(Penduduk)` guna menghindari bias *Simpson's Paradox*.
-- **Penanganan Pemekaran 4 DOB Papua (2023):** Penambahan Papua Selatan, Papua Tengah, Papua Pegunungan, dan Papua Barat Daya ditandai dengan kolom flag boolean (`prov_komparabel` & `per_kapita_valid`) agar perhitungan pertumbuhan historis (*YoY*) tetap konsisten.
-- **Pengecualian Variabel NTP:** Nilai Tukar Petani tidak digabungkan karena memiliki dimensi kesejahteraan harga petani yang terpisah dari neraca fisik ketersediaan gabah.
-
----
-
-## 3. Hasil Analisis Kuantitatif (Q1–Q4)
+## 1. Hasil Analisis Kuantitatif (Q1–Q4)
 
 ### A. Tren Produksi, Luas Panen & Produktivitas Nasional (Q1)
 | Tahun | Luas Panen (Juta Ha) | Produksi GKG (Juta Ton) | Produktivitas Agregat (ku/ha) | Pertumbuhan (YoY) |
@@ -77,16 +60,12 @@ Dataset `merged_dataset_padi.csv` menggabungkan 5 sumber data resmi BPS (2021–
 
 ---
 
-## 4. Visualisasi Dashboard Tableau & Python EDA
+## 2. Visualisasi Tableau & Python EDA
 
-### A. File & Spesifikasi Workbook Tableau (`dashboard_padi.twb`)
-File **`dashboard_padi.twb`** sudah tersedia di repositori ini dan dapat langsung dibuka di **Tableau Desktop / Tableau Public** menggunakan sumber data `merged_dataset_padi.csv`. Calculated Fields yang tertanam di dalamnya:
-- `Produktivitas Agregat (ku/ha)`: `(SUM([produksi_ton]) * 10) / SUM([luas_panen_ha])`
-- `Produksi per Kapita Agregat (kg/jiwa)`: `SUM(IIF([per_kapita_valid], [produksi_ton], NULL)) / SUM(IIF([per_kapita_valid], [penduduk_ribu], NULL))`
-- `Produksi (Juta Ton)` & `Luas Panen (Juta Ha)`
-- `Status Pemekaran Papua`: Pemisah otomatis provinsi komparabel (2021–2025) vs DOB Papua (mulai 2023)
+### A. Sumber Data & Panduan Dashboard Tableau
+- **File Data Source:** `Padi_BPS_2021_2025.tds` (dihasilkan otomatis oleh `generate_tableau.py` dari `merged_dataset_padi.csv`).
+- **Panduan Langkah demi Langkah:** Baca **[`TABLEAU_TUTORIAL.md`](TABLEAU_TUTORIAL.md)** untuk membangun 4 *worksheet* (Q1–Q4) dan `Executive_Dashboard_Padi`.
 
-*(Untuk menampilkan pratinjau visual dashboard Tableau di bawah ini, ekspor gambar dari Tableau ke `assets/tableau_dashboard.png`)*
 ![Dashboard Tableau Ketahanan Padi](assets/tableau_dashboard.png)
 
 ### B. Galeri Grafik Eksplorasi Data (`AFL3_Topic4A_EDA_and_Analysis.ipynb`)
@@ -110,14 +89,7 @@ File **`dashboard_padi.twb`** sudah tersedia di repositori ini dan dapat langsun
 
 ---
 
-## 5. Rekomendasi Strategis untuk Bapanas
-1. **Diversifikasi Lumbung Pangan Luar Jawa:** Meningkatkan investasi irigasi teknis dan mekanisasi di sentra produktif luar Jawa (Sumatera Selatan, Sulawesi Selatan, Kalimantan Selatan) untuk mengurangi ketergantungan **55.19%** pada Pulau Jawa.
-2. **Penguatan Koridor Logistik Beras Antar-Pulau:** Memprioritaskan distribusi Cadangan Beras Pemerintah (CBP) dari provinsi surplus tinggi ke provinsi defisit struktural (DKI Jakarta, Kepulauan Riau, Papua, Maluku).
-3. **Proteksi Lahan Sawah Dilindungi (LSD):** Memperketat pengendalian alih fungsi lahan sawah di sentra utama Pulau Jawa (Jawa Timur, Jawa Tengah, Jawa Barat).
-
----
-
-## 6. Struktur Repositori & Panduan Menjalankan
+## 3. Struktur Repositori & Panduan Menjalankan
 ```text
 ALP-BI/
 ├── assets/                                  # Grafik hasil ekstraksi Python & screenshot Tableau
@@ -126,13 +98,15 @@ ALP-BI/
 ├── merged_dataset_padi.csv                  # Dataset bersih siap pakai untuk Tableau
 ├── merged_dataset_padi_documentation.xlsx   # Kamus data & metadata sumber BPS
 ├── hasil_analisis_4A_python.xlsx            # Output tabel agregasi & ringkasan analisis Python
-├── dashboard_padi.twb                       # Workbook Tableau (Calculated Fields & Dashboard)
-├── generate_tableau.py                      # Skrip otomatis pembangun file dashboard_padi.twb
+├── Padi_BPS_2021_2025.tds                   # Tableau Data Source siap pakai (Calculated Fields)
+├── generate_tableau.py                      # Skrip pembangun file Padi_BPS_2021_2025.tds
+├── generate_tableau_tutorial.py             # Skrip pembuat panduan TABLEAU_TUTORIAL.md
 ├── generate_readme.py                       # Skrip ekstraksi grafik & pembangun README.md
+├── TABLEAU_TUTORIAL.md                      # Tutorial pembuatan visualisasi & dashboard Tableau
 └── README.md                                # Dokumentasi utama repositori
 ```
 
 ### Langkah Reproduksi
 1. Jalankan seluruh sel pada `AFL3_Topic4A_EDA_and_Analysis.ipynb` lalu tekan `Ctrl + S`.
-2. Jalankan `python generate_tableau.py` untuk membangun ulang `dashboard_padi.twb`, lalu buka file tersebut di Tableau Desktop / Public.
-3. Jalankan `python generate_readme.py` untuk memperbarui grafik di `assets/` dan dokumen `README.md`.
+2. Jalankan `python generate_tableau.py` untuk menghasilkan `Padi_BPS_2021_2025.tds`, lalu ikuti panduan di `TABLEAU_TUTORIAL.md`.
+3. Jalankan `python generate_tableau_tutorial.py` dan `python generate_readme.py` untuk memperbarui seluruh dokumentasi.

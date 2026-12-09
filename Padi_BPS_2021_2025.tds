@@ -1,0 +1,56 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<datasource formatted-name='Padi_BPS_2021_2025' inline='true' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <connection class='federated'>
+    <named-connections>
+      <named-connection caption='merged_dataset_padi' name='textscan.padi'>
+        <connection class='textscan' directory='.' filename='merged_dataset_padi.csv' password='' server='' />
+      </named-connection>
+    </named-connections>
+    <relation connection='textscan.padi' name='merged_dataset_padi.csv' table='[merged_dataset_padi#csv]' type='table'>
+      <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+            <column datatype='integer' name='kode_prov' ordinal='0' />
+            <column datatype='string' name='provinsi' ordinal='1' />
+            <column datatype='string' name='kelompok_pulau' ordinal='2' />
+            <column datatype='string' name='ibu_kota' ordinal='3' />
+            <column datatype='real' name='latitude' ordinal='4' />
+            <column datatype='real' name='longitude' ordinal='5' />
+            <column datatype='integer' name='tahun' ordinal='6' />
+            <column datatype='string' name='status_wilayah' ordinal='7' />
+            <column datatype='integer' name='kode_prov_komparabel' ordinal='8' />
+            <column datatype='string' name='prov_komparabel' ordinal='9' />
+            <column datatype='real' name='luas_panen_ha' ordinal='10' />
+            <column datatype='real' name='produktivitas_kuha' ordinal='11' />
+            <column datatype='real' name='produksi_padi_ton' ordinal='12' />
+            <column datatype='real' name='penduduk_jiwa' ordinal='13' />
+            <column datatype='real' name='laju_pertumbuhan_penduduk_pct' ordinal='14' />
+            <column datatype='real' name='distribusi_penduduk_pct' ordinal='15' />
+            <column datatype='real' name='kepadatan_penduduk_km2' ordinal='16' />
+            <column datatype='real' name='rasio_jenis_kelamin' ordinal='17' />
+            <column datatype='string' name='kelas_produksi' ordinal='18' />
+            <column datatype='string' name='kelas_per_kapita' ordinal='19' />
+            <column datatype='string' name='per_kapita_valid' ordinal='20' />
+            <column datatype='string' name='catatan_data' ordinal='21' />
+      </columns>
+    </relation>
+  </connection>
+  <aliases enabled='yes' />
+      <column caption='Produktivitas Agregat (ku/ha)' datatype='real' name='[Calc_Produktivitas_Agregat]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='(SUM([produksi_padi_ton]) * 10) / SUM([luas_panen_ha])' />
+      </column>
+      <column caption='Produksi per Kapita Agregat (kg/jiwa)' datatype='real' name='[Calc_Per_Kapita_Agregat]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM(IIF([per_kapita_valid], [produksi_padi_ton], NULL)) / SUM(IIF([per_kapita_valid], [penduduk_jiwa], NULL))' />
+      </column>
+      <column caption='Produksi (Juta Ton)' datatype='real' name='[Calc_Produksi_Juta_Ton]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([produksi_padi_ton]) / 1000000' />
+      </column>
+      <column caption='Luas Panen (Juta Ha)' datatype='real' name='[Calc_Luas_Juta_Ha]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([luas_panen_ha]) / 1000000' />
+      </column>
+      <column caption='Status Pemekaran Papua' datatype='string' name='[Calc_Status_Papua]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='IF [prov_komparabel] THEN &quot;Komparabel (2021-2025)&quot; ELSE &quot;DOB Papua (Mulai 2023)&quot; END' />
+      </column>
+      <column datatype='string' name='[provinsi]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+      <column datatype='real' name='[latitude]' role='measure' semantic-role='[Geographical].[Latitude]' type='quantitative' />
+      <column datatype='real' name='[longitude]' role='measure' semantic-role='[Geographical].[Longitude]' type='quantitative' />
+      <column datatype='integer' name='[tahun]' role='dimension' type='quantitative' />
+</datasource>

@@ -3,31 +3,34 @@ import pandas as pd
 
 csv_filename = "merged_dataset_padi.csv"
 if not os.path.exists(csv_filename):
-    raise FileNotFoundError(f"File '{csv_filename}' tidak ditemukan di direktori ini.")
+    raise FileNotFoundError(f"File '{csv_filename}' tidak ditemukan di direktori kerja.")
 
 df = pd.read_csv(csv_filename)
 print(f"Dataset terbaca: {len(df)} baris, {len(df.columns)} kolom.")
 
-# 1. Deteksi nama kolom asli di CSV secara otomatis
-def find_col(keywords):
+def pick_col(exact_candidates, partial_keywords):
+    cols_lower = {c.lower().strip(): c for c in df.columns}
+    for cand in exact_candidates:
+        if cand.lower() in cols_lower:
+            return cols_lower[cand.lower()]
     for col in df.columns:
-        if any(kw in col.lower().strip() for kw in keywords):
+        if any(kw in col.lower() for kw in partial_keywords):
             return col
     return None
 
-c_tahun = find_col(["tahun", "year"])
-c_prov = find_col(["provinsi", "province", "prov"])
-c_pulau = find_col(["pulau", "island", "wilayah", "region"])
-c_luas = find_col(["luas"])
-c_prod = find_col(["produksi_ton", "produksi"])
-c_penduduk = find_col(["penduduk"])
-c_lat = find_col(["lat"])
-c_lon = find_col(["lon", "lng"])
-c_komp = find_col(["komparabel"])
-c_kapita_val = find_col(["per_kapita_valid", "kapita_valid"])
+c_tahun = pick_col(["tahun", "year"], ["tahun", "year"])
+c_prov = pick_col(["provinsi", "province"], ["provinsi", "prov"])
+c_pulau = pick_col(["pulau", "island", "region"], ["pulau", "region"])
+c_luas = pick_col(["luas_panen_ha", "luas_panen"], ["luas"])
+c_prod = pick_col(["produksi_ton", "produksi"], ["produksi_ton", "produksi"])
+c_penduduk = pick_col(["penduduk_ribu", "penduduk"], ["penduduk"])
+c_lat = pick_col(["latitude", "lat"], ["lat"])
+c_lon = pick_col(["longitude", "lon", "lng"], ["lon", "lng"])
+c_komp = pick_col(["prov_komparabel"], ["komparabel"])
+c_kap_val = pick_col(["per_kapita_valid"], ["per_kapita_valid", "kapita_valid"])
 
-# 2. Bangun definisi <column> XML otomatis sesuai seluruh kolom asli di CSV
-relation_cols_xml = []
+# Bangun definisi kolom asli CSV
+relation_cols = []
 for idx, col in enumerate(df.columns):
     dtype = df[col].dtype
     if pd.api.types.is_bool_dtype(dtype):
@@ -38,61 +41,84 @@ for idx, col in enumerate(df.columns):
         t_type = "real"
     else:
         t_type = "string"
-    relation_cols_xml.append(
-        f"            <column datatype='{t_type}' name='{col}' ordinal='{idx}' />"
-    )
-relation_cols_str = "\n".join(relation_cols_xml)
+    relation_cols.append(f"            <column datatype='{t_type}' name='{col}' ordinal='{idx}' />")
+relation_cols_xml = "\n".join(relation_cols)
 
-# 3. Bangun Calculated Fields dinamis sesuai nama kolom asli
-calc_fields_ds = []
+# Bangun Calculated Fields
+calc_list = []
 if c_prod and c_luas:
-    calc_fields_ds.append(f"""      <column caption='Produktivitas Agregat (ku/ha)' datatype='real' name='[Calc_Produktivitas_Agregat]' role='measure' type='quantitative'>
+    calc_list.append(f"""      <column caption='Produktivitas Agregat (ku/ha)' datatype='real' name='[Calc_Produktivitas_Agregat]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='(SUM([{c_prod}]) * 10) / SUM([{c_luas}])' />
       </column>""")
+
 if c_prod and c_penduduk:
-    if c_kapita_val:
-        formula_pk = f"SUM(IIF([{c_kapita_val}], [{c_prod}], NULL)) / SUM(IIF([{c_kapita_val}], [{c_penduduk}], NULL))"
-    else:
-        formula_pk = f"SUM([{c_prod}]) / SUM([{c_penduduk}])"
-    calc_fields_ds.append(f"""      <column caption='Produksi per Kapita Agregat (kg/jiwa)' datatype='real' name='[Calc_Per_Kapita_Agregat]' role='measure' type='quantitative'>
-        <calculation class='tableau' formula='{formula_pk}' />
+    pk_formula = (
+        f"SUM(IIF([{c_kap_val}], [{c_prod}], NULL)) / SUM(IIF([{c_kap_val}], [{c_penduduk}], NULL))"
+        if c_kap_val
+        else f"SUM([{c_prod}]) / SUM([{c_penduduk}])"
+    )
+    calc_list.append(f"""      <column caption='Produksi per Kapita Agregat (kg/jiwa)' datatype='real' name='[Calc_Per_Kapita_Agregat]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='{pk_formula}' />
       </column>""")
+
 if c_prod:
-    calc_fields_ds.append(f"""      <column caption='Produksi (Juta Ton)' datatype='real' name='[Calc_Produksi_Juta_Ton]' role='measure' type='quantitative'>
+    calc_list.append(f"""      <column caption='Produksi (Juta Ton)' datatype='real' name='[Calc_Produksi_Juta_Ton]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='SUM([{c_prod}]) / 1000000' />
       </column>""")
+
 if c_luas:
-    calc_fields_ds.append(f"""      <column caption='Luas Panen (Juta Ha)' datatype='real' name='[Calc_Luas_Juta_Ha]' role='measure' type='quantitative'>
+    calc_list.append(f"""      <column caption='Luas Panen (Juta Ha)' datatype='real' name='[Calc_Luas_Juta_Ha]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='SUM([{c_luas}]) / 1000000' />
       </column>""")
+
 if c_komp:
-    calc_fields_ds.append(f"""      <column caption='Status Pemekaran Papua' datatype='string' name='[Calc_Status_Papua]' role='dimension' type='nominal'>
+    calc_list.append(f"""      <column caption='Status Pemekaran Papua' datatype='string' name='[Calc_Status_Papua]' role='dimension' type='nominal'>
         <calculation class='tableau' formula='IF [{c_komp}] THEN &quot;Komparabel (2021-2025)&quot; ELSE &quot;DOB Papua (Mulai 2023)&quot; END' />
       </column>""")
 
-calc_fields_ds_str = "\n".join(calc_fields_ds)
+calc_xml = "\n".join(calc_list)
 
-# Geo roles
-geo_roles = []
+# Geo & Dimension roles
+roles = []
 if c_prov:
-    geo_roles.append(f"      <column datatype='string' name='[{c_prov}]' role='dimension' semantic-role='[State].[Name]' type='nominal' />")
+    roles.append(f"      <column datatype='string' name='[{c_prov}]' role='dimension' semantic-role='[State].[Name]' type='nominal' />")
 if c_lat:
-    geo_roles.append(f"      <column datatype='real' name='[{c_lat}]' role='measure' semantic-role='[Geographical].[Latitude]' type='quantitative' />")
+    roles.append(f"      <column datatype='real' name='[{c_lat}]' role='measure' semantic-role='[Geographical].[Latitude]' type='quantitative' />")
 if c_lon:
-    geo_roles.append(f"      <column datatype='real' name='[{c_lon}]' role='measure' semantic-role='[Geographical].[Longitude]' type='quantitative' />")
+    roles.append(f"      <column datatype='real' name='[{c_lon}]' role='measure' semantic-role='[Geographical].[Longitude]' type='quantitative' />")
 if c_tahun:
-    geo_roles.append(f"      <column datatype='integer' name='[{c_tahun}]' role='dimension' type='quantitative' />")
-geo_roles_str = "\n".join(geo_roles)
+    roles.append(f"      <column datatype='integer' name='[{c_tahun}]' role='dimension' type='quantitative' />")
+roles_xml = "\n".join(roles)
 
-# 4. XML Workbook lengkap dengan dependency sinkron di setiap worksheet
+# 1. Buat Tableau Data Source (.tds) — 100% bebas error XML parser Tableau
+tds_xml = f"""<?xml version='1.0' encoding='utf-8' ?>
+<datasource formatted-name='Padi_BPS_2021_2025' inline='true' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <connection class='federated'>
+    <named-connections>
+      <named-connection caption='merged_dataset_padi' name='textscan.padi'>
+        <connection class='textscan' directory='.' filename='{csv_filename}' password='' server='' />
+      </named-connection>
+    </named-connections>
+    <relation connection='textscan.padi' name='{csv_filename}' table='[merged_dataset_padi#csv]' type='table'>
+      <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+{relation_cols_xml}
+      </columns>
+    </relation>
+  </connection>
+  <aliases enabled='yes' />
+{calc_xml}
+{roles_xml}
+</datasource>
+"""
+
+with open("Padi_BPS_2021_2025.tds", "w", encoding="utf-8") as f:
+    f.write(tds_xml)
+
+# 2. Buat Workbook (.twb) minimal dengan 1 worksheet kosong yang sudah terhubung ke datasource & Calculated Fields
 twb_xml = f"""<?xml version='1.0' encoding='utf-8' ?>
-<workbook original-version='18.1' source-build='2024.1.0 (20241.24.0312.1100)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
-  <preferences>
-    <preference name='ui.encoding.shelf.height' value='24' />
-    <preference name='ui.shelf.height' value='26' />
-  </preferences>
+<workbook source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
   <datasources>
-    <datasource caption='merged_dataset_padi' inline='true' name='federated.padi_bps' version='18.1'>
+    <datasource caption='Padi_BPS_2021_2025' inline='true' name='federated.padi_bps' version='18.1'>
       <connection class='federated'>
         <named-connections>
           <named-connection caption='merged_dataset_padi' name='textscan.padi'>
@@ -101,33 +127,22 @@ twb_xml = f"""<?xml version='1.0' encoding='utf-8' ?>
         </named-connections>
         <relation connection='textscan.padi' name='{csv_filename}' table='[merged_dataset_padi#csv]' type='table'>
           <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
-{relation_cols_str}
+{relation_cols_xml}
           </columns>
         </relation>
       </connection>
       <aliases enabled='yes' />
-{calc_fields_ds_str}
-{geo_roles_str}
-      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+{calc_xml}
+{roles_xml}
     </datasource>
   </datasources>
-
   <worksheets>
-    <worksheet name='Q1_Tren_Produksi_Nasional'>
+    <worksheet name='Analisis_Padi_BPS'>
       <table>
         <view>
           <datasources>
-            <datasource caption='merged_dataset_padi' name='federated.padi_bps' />
+            <datasource caption='Padi_BPS_2021_2025' name='federated.padi_bps' />
           </datasources>
-          <datasource-dependencies datasource='federated.padi_bps'>
-            <column datatype='integer' name='[{c_tahun}]' role='dimension' type='quantitative' />
-            <column datatype='real' name='[{c_prod}]' role='measure' type='quantitative' />
-            <column caption='Produksi (Juta Ton)' datatype='real' name='[Calc_Produksi_Juta_Ton]' role='measure' type='quantitative'>
-              <calculation class='tableau' formula='SUM([{c_prod}]) / 1000000' />
-            </column>
-            <column-instance column='[{c_tahun}]' derivation='None' name='[none:{c_tahun}:ok]' pivot='key' type='ordinal' />
-            <column-instance column='[Calc_Produksi_Juta_Ton]' derivation='User' name='[usr:Calc_Produksi_Juta_Ton:qk]' pivot='key' type='quantitative' />
-          </datasource-dependencies>
           <aggregation value='true' />
         </view>
         <style />
@@ -136,94 +151,18 @@ twb_xml = f"""<?xml version='1.0' encoding='utf-8' ?>
             <view>
               <breakdown value='auto' />
             </view>
-            <mark class='Line' />
+            <mark class='Automatic' />
           </pane>
         </panes>
-        <rows>[federated.padi_bps].[usr:Calc_Produksi_Juta_Ton:qk]</rows>
-        <cols>[federated.padi_bps].[none:{c_tahun}:ok]</cols>
-      </table>
-    </worksheet>
-
-    <worksheet name='Q2_Kontribusi_Pulau'>
-      <table>
-        <view>
-          <datasources>
-            <datasource caption='merged_dataset_padi' name='federated.padi_bps' />
-          </datasources>
-          <datasource-dependencies datasource='federated.padi_bps'>
-            <column datatype='string' name='[{c_pulau}]' role='dimension' type='nominal' />
-            <column datatype='real' name='[{c_prod}]' role='measure' type='quantitative' />
-            <column caption='Produksi (Juta Ton)' datatype='real' name='[Calc_Produksi_Juta_Ton]' role='measure' type='quantitative'>
-              <calculation class='tableau' formula='SUM([{c_prod}]) / 1000000' />
-            </column>
-            <column-instance column='[{c_pulau}]' derivation='None' name='[none:{c_pulau}:nk]' pivot='key' type='nominal' />
-            <column-instance column='[Calc_Produksi_Juta_Ton]' derivation='User' name='[usr:Calc_Produksi_Juta_Ton:qk]' pivot='key' type='quantitative' />
-          </datasource-dependencies>
-          <aggregation value='true' />
-        </view>
-        <style />
-        <panes>
-          <pane selection-relaxation-option='selection-relaxation-allow'>
-            <view>
-              <breakdown value='auto' />
-            </view>
-            <mark class='Bar' />
-          </pane>
-        </panes>
-        <rows>[federated.padi_bps].[none:{c_pulau}:nk]</rows>
-        <cols>[federated.padi_bps].[usr:Calc_Produksi_Juta_Ton:qk]</cols>
-      </table>
-    </worksheet>
-
-    <worksheet name='Q3_Produksi_Per_Provinsi'>
-      <table>
-        <view>
-          <datasources>
-            <datasource caption='merged_dataset_padi' name='federated.padi_bps' />
-          </datasources>
-          <datasource-dependencies datasource='federated.padi_bps'>
-            <column datatype='string' name='[{c_prov}]' role='dimension' type='nominal' />
-            <column datatype='real' name='[{c_prod}]' role='measure' type='quantitative' />
-            <column caption='Produksi (Juta Ton)' datatype='real' name='[Calc_Produksi_Juta_Ton]' role='measure' type='quantitative'>
-              <calculation class='tableau' formula='SUM([{c_prod}]) / 1000000' />
-            </column>
-            <column-instance column='[{c_prov}]' derivation='None' name='[none:{c_prov}:nk]' pivot='key' type='nominal' />
-            <column-instance column='[Calc_Produksi_Juta_Ton]' derivation='User' name='[usr:Calc_Produksi_Juta_Ton:qk]' pivot='key' type='quantitative' />
-          </datasource-dependencies>
-          <aggregation value='true' />
-        </view>
-        <style />
-        <panes>
-          <pane selection-relaxation-option='selection-relaxation-allow'>
-            <view>
-              <breakdown value='auto' />
-            </view>
-            <mark class='Bar' />
-          </pane>
-        </panes>
-        <rows>[federated.padi_bps].[none:{c_prov}:nk]</rows>
-        <cols>[federated.padi_bps].[usr:Calc_Produksi_Juta_Ton:qk]</cols>
+        <rows />
+        <cols />
       </table>
     </worksheet>
   </worksheets>
-
-  <dashboards>
-    <dashboard name='Executive_Dashboard_Padi'>
-      <size maxheight='800' maxwidth='1300' minheight='800' minwidth='1300' />
-      <zones>
-        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
-          <zone h='50000' id='2' name='Q1_Tren_Produksi_Nasional' w='50000' x='0' y='0' />
-          <zone h='50000' id='3' name='Q2_Kontribusi_Pulau' w='50000' x='50000' y='0' />
-          <zone h='50000' id='4' name='Q3_Produksi_Per_Provinsi' w='100000' x='0' y='50000' />
-        </zone>
-      </zones>
-    </dashboard>
-  </dashboards>
 </workbook>
 """
 
-output_twb = "dashboard_padi.twb"
-with open(output_twb, "w", encoding="utf-8") as f:
+with open("dashboard_padi.twb", "w", encoding="utf-8") as f:
     f.write(twb_xml)
 
-print(f"SUKSES: '{output_twb}' berhasil dibuat dengan {len(df.columns)} kolom asli & Calculated Fields sinkron.")
+print("SUKSES: 'Padi_BPS_2021_2025.tds' dan 'dashboard_padi.twb' berhasil dibuat tanpa XML view kompleks.")
