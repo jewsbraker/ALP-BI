@@ -1,65 +1,72 @@
-# Panduan Pembuatan Dashboard Tableau (`Padi_BPS_2021_2025.tds`)
+# Panduan Lengkap Tableau dari Nol (`Padi_BPS_2021_2025.tds`)
 
-Dokumen ini berisi panduan langkah demi langkah untuk membangun visualisasi interaktif **Ketahanan & Produksi Padi Nasional Indonesia (2021–2025)** di **Tableau Desktop** maupun **Tableau Public** menggunakan file sumber data siap pakai **`Padi_BPS_2021_2025.tds`**.
-
----
-
-## 1. Membuka Sumber Data (`Padi_BPS_2021_2025.tds`)
-1. Pastikan file **`Padi_BPS_2021_2025.tds`** dan **`merged_dataset_padi.csv`** berada di folder yang sama (`BI_AFL3-ALP/`).
-2. Buka **Tableau Desktop / Tableau Public**, lalu klik dua kali file **`Padi_BPS_2021_2025.tds`** (atau pilih menu **File > Open...**).
-3. Jika Tableau meminta lokasi file CSV saat pertama kali dibuka, arahkan ke **`merged_dataset_padi.csv`**, lalu klik tab **Sheet 1** di pojok kiri bawah.
+Panduan ini disusun khusus untuk pengguna pemula yang belum pernah mengoperasikan Tableau. Setiap langkah menjelaskan **letak tombol, arah drag-and-drop, serta cara mengatasi error umum** hingga menghasilkan Dashboard siap kumpul (`.twbx`).
 
 ---
 
-## 2. Verifikasi Tipe Data & Calculated Fields di Sidebar Kiri
-Sebelum menarik grafik ke kanvas, pastikan pengaturan kolom di panel **Data** (sebelah kiri) sudah sesuai:
-- **Konversi `kode_prov` ke Dimension:** Klik kanan `kode_prov` (dan `kode_prov_komparabel` jika ada) > pilih **Convert to Dimension** agar kode wilayah tidak ikut dijumlahkan.
-- **Konversi `tahun` ke Discrete:** Pastikan `tahun` berada di bagian atas (Dimensions) dan berwarna biru (**Convert to Discrete**) agar sumbu grafik tampil bulat (`2021`, `2022`, `2023`, `2024`, `2025`).
-- **Verifikasi Calculated Fields:** Pastikan kelima rumus agregasi berbobot berikut tersedia di panel Measures/Dimensions:
-  - `Produksi (Juta Ton)`: `SUM([produksi_padi_ton]) / 1000000`
-  - `Luas Panen (Juta Ha)`: `SUM([luas_panen_ha]) / 1000000`
-  - `Produktivitas Agregat (ku/ha)`: `(SUM([produksi_padi_ton]) * 10) / SUM([luas_panen_ha])`
-  - `Produksi per Kapita (kg/jiwa)`: `SUM(IIF([per_kapita_valid] = "True", [produksi_padi_ton], NULL)) * 1000 / SUM(IIF([per_kapita_valid] = "True", [penduduk_jiwa], NULL))`
-  - `Status Pemekaran Papua`: `IF [prov_komparabel] = "True" THEN "Komparabel (2021-2025)" ELSE "DOB Papua (Mulai 2023)" END`
+## Pengenalan Area Kerja Tableau
+- **Panel Kiri (Sidebar Data):** Berisi daftar kolom dataset. Bagian atas (ikon `Abc` biru) adalah **Dimensions** (kategori/teks/waktu), sedangkan bagian bawah (ikon `#` hijau) adalah **Measures** (angka yang bisa dijumlahkan/dihitung).
+- **Rak Atas (`Columns` & `Rows`):** Area tempat meletakkan kolom untuk membentuk sumbu X (`Columns` = mendatar) dan sumbu Y (`Rows` = tegak).
+- **Panel Tengah (`Marks`):** Berisi kotak **Color** (warna), **Size** (ukuran), **Label** (teks angka di grafik), dan **Detail**.
+- **Bar Paling Bawah:** Tempat berpindah antar-halaman (*Sheet*), membuat halaman grafik baru (ikon kotak dengan tanda `+`), dan membuat Dashboard (ikon kotak terbagi 4 dengan tanda `+`).
 
 ---
 
-## 3. Membuat 4 Visualisasi Utama (Q1–Q4)
-
-### Sheet 1: `Q1_Tren_Produksi_Nasional` (Line Chart)
-1. Ubah nama `Sheet 1` menjadi **`Q1_Tren_Produksi_Nasional`**.
-2. Drag **`tahun`** ke rak **Columns**.
-3. Drag **`Produksi (Juta Ton)`** ke rak **Rows**.
-4. *(Opsional Dual-Axis)* Drag **`Produktivitas Agregat (ku/ha)`** ke sebelah kanan **`Produksi (Juta Ton)`** di rak **Rows**, klik kanan kapsulnya > pilih **Dual Axis** untuk membandingkan tren volume produksi vs produktivitas lahan.
-5. Drag **`Produksi (Juta Ton)`** ke kartu **Label** di panel Marks agar nilai tiap tahun muncul langsung di titik garis.
-
-### Sheet 2: `Q2_Kontribusi_Pulau` (Horizontal Bar Chart)
-1. Buat worksheet baru (**New Worksheet**) dan beri nama **`Q2_Kontribusi_Pulau`**.
-2. Drag **`Produksi (Juta Ton)`** ke rak **Columns**.
-3. Drag **`kelompok_pulau`** ke rak **Rows**.
-4. Klik ikon **Sort Descending** di toolbar atas agar pulau produsen terbesar (Jawa) berada di posisi paling atas.
-5. Drag **`Produksi (Juta Ton)`** ke kartu **Label**, lalu klik kanan kapsul label tersebut > **Quick Table Calculation > Percent of Total** untuk menampilkan pangsa nasional (`%`).
-
-### Sheet 3: `Q3_Peta_Produksi_Provinsi` (Symbol / Filled Map)
-1. Buat worksheet baru dan beri nama **`Q3_Peta_Produksi_Provinsi`**.
-2. *Double-click* **`provinsi`** (pastikan memiliki ikon bola dunia / Geographic Role *State/Province*).
-3. Pada panel **Show Me** (pojok kanan atas), pilih tipe peta (**Filled Map** atau **Symbol Map**).
-4. Drag **`Produksi (Juta Ton)`** ke kartu **Color** (dan **Size** jika memakai Symbol Map).
-5. Drag **`Status Pemekaran Papua`** ke rak **Filters** jika ingin memfilter khusus 34 provinsi komparabel (2021–2025).
-
-### Sheet 4: `Q4_Produksi_Per_Kapita` (Surplus vs Defisit Lokal)
-1. Buat worksheet baru dan beri nama **`Q4_Produksi_Per_Kapita`**.
-2. Drag **`tahun`** ke rak **Filters** dan centang hanya tahun **`2025`**.
-3. Drag **`Produksi per Kapita (kg/jiwa)`** ke rak **Columns**, dan **`provinsi`** ke rak **Rows**.
-4. Klik ikon **Sort Descending** di toolbar atas untuk melihat urutan provinsi dari surplus tertinggi hingga defisit terendah.
-5. Drag **`Produksi per Kapita (kg/jiwa)`** ke kartu **Color** untuk memberi gradasi warna antara provinsi lumbung surplus dan provinsi defisit.
+## Tahap 1: Membuka File & Memperbaiki 2 Rumus Error (`!`)
+1. Klik dua kali file **`Padi_BPS_2021_2025.tds`** di folder proyek Anda (pastikan satu folder dengan `merged_dataset_padi.csv`).
+2. Jika muncul jendela pencarian file, pilih **`merged_dataset_padi.csv`**, lalu klik tab **`Sheet 1`** di pojok kiri bawah.
+3. Di panel kiri, perbaiki dua field yang memiliki tanda seru merah (`!`):
+   - **Perbaiki `Status Pemekaran Papua`:** Klik kanan field tersebut > pilih **Edit...** > ganti isinya dengan:
+     ```text
+     IF STR([prov_komparabel]) = "True" THEN "Komparabel (2021-2025)" ELSE "DOB Papua (Mulai 2023)" END
+     ```
+     Klik **OK**.
+   - **Perbaiki `Produksi per Kapita Agregat (kg/jiwa)`:** Klik kanan field tersebut > pilih **Edit...** > ganti isinya dengan:
+     ```text
+     SUM(IIF(STR([per_kapita_valid]) = "True", [produksi_padi_ton], NULL)) * 1000 / SUM(IIF(STR([per_kapita_valid]) = "True", [penduduk_jiwa], NULL))
+     ```
+     Klik **OK**.
+4. **Rapikan Tipe Data Tahun:** Di panel kiri, cari **`tahun`** (di bagian atas), klik kanan > pilih **Convert to Discrete** (pastikan ikonnya berwarna biru).
 
 ---
 
-## 4. Menyusun Dashboard & Menyimpan Hasil Akhir
-1. Klik ikon **New Dashboard** di bar bawah dan beri nama **`Executive_Dashboard_Padi`**.
-2. Ubah pengaturan **Size** di panel kiri menjadi **Automatic** (atau **Fixed Size: Desktop Browser 1366 x 768**).
-3. *Double-click* keempat sheet (**Q1**, **Q2**, **Q3**, **Q4**) secara berurutan agar tersusun rapi di kanvas dashboard.
-4. Aktifkan filter interaktif: klik salah satu grafik di dashboard > klik ikon corong kecil (**Use as Filter**) di sudut kanan atas grafik tersebut.
-5. **Ekspor Gambar untuk README GitHub:** Pilih menu **Dashboard > Export Image...**, simpan ke folder `assets/` dengan nama **`tableau_dashboard.png`**.
-6. **Simpan Packaged Workbook:** Pilih menu **File > Save As...**, pilih format **Tableau Packaged Workbook (`*.twbx`)**, simpan sebagai **`dashboard_padi.twbx`** agar seluruh data CSV dan visualisasi tersimpan permanen dalam satu file.
+## Tahap 2: Membuat 4 Grafik Utama (Q1–Q4)
+
+### Grafik 1: `Q1_Tren_Produksi_Nasional` (Perbandingan Tren Produksi & Produktivitas)
+1. Klik kanan tab **`Sheet 1`** di pojok kiri bawah > pilih **Rename** > ketik **`Q1_Tren_Produksi_Nasional`** lalu tekan Enter.
+2. Tarik (drag) **`tahun`** dari panel kiri dan lepaskan ke kotak **`Columns`** di bagian atas.
+3. Tarik **`Produksi (Juta Ton)`** dari panel kiri ke kotak **`Rows`**.
+4. Tarik **`Produktivitas Agregat (ku/ha)`** ke sebelah kanan kapsul `AGG(Produksi (Juta Ton))` di dalam kotak **`Rows`**.
+5. **Menggabungkan Dua Grafik (Dual Axis):** Klik kanan **kapsul kedua (yang paling kanan)** yaitu **`AGG(Produktivitas Agregat (ku/ha))`** di rak `Rows` > pilih **Dual Axis** di menu paling bawah. *(Catatan: Jangan klik kanan kapsul pertama karena opsi Dual Axis hanya muncul pada kapsul kedua)*.
+6. **Menampilkan Angka di Garis:** Pada panel **Marks**, klik tulisan **`All`**, lalu tarik **`Produksi (Juta Ton)`** dari panel kiri ke atas kotak **`Label`**.
+
+### Grafik 2: `Q2_Kontribusi_Pulau` (Diagram Batang Peringkat Pulau)
+1. Klik ikon **New Worksheet** di bar bawah (ikon kotak kecil bertanda `+` di sebelah kanan tab `Q1_Tren_Produksi_Nasional`), lalu ubah namanya menjadi **`Q2_Kontribusi_Pulau`**.
+2. Tarik **`Produksi (Juta Ton)`** ke kotak **`Columns`**.
+3. Tarik **`kelompok_pulau`** ke kotak **`Rows`**.
+4. **Mengurutkan dari Terbesar:** Lihat toolbar ikon di bagian atas layar, klik ikon **Sort Descending** (ikon batang menurun dengan huruf Z ke A) agar Pulau Jawa berada di urutan teratas.
+5. **Menampilkan Persentase Pangsa:** Tarik **`Produksi (Juta Ton)`** dari panel kiri ke kotak **`Label`** di panel Marks. Lalu klik kanan kapsul hijau bertuliskan `T` di panel Marks > pilih **Quick Table Calculation > Percent of Total**.
+
+### Grafik 3: `Q3_Peta_Produksi_Provinsi` (Peta Sebaran Produksi per Provinsi)
+1. Klik ikon **New Worksheet** di bar bawah, lalu ubah namanya menjadi **`Q3_Peta_Produksi_Provinsi`**.
+2. Di panel kiri, pastikan **`provinsi`** memiliki ikon bola dunia kecil. Jika belum, klik kanan `provinsi` > **Geographic Role > State/Province**.
+3. Klik dua kali (**double-click**) **`provinsi`** — Tableau akan otomatis memunculkan kanvas peta Indonesia.
+4. Tarik **`Produksi (Juta Ton)`** ke kotak **`Color`** di panel Marks (warna provinsi dengan produksi tertinggi otomatis menjadi lebih pekat).
+5. Di pojok kanan atas, klik tulisan **`Show Me`**, lalu klik gambar peta penuh (**Filled Map**, baris ke-2 kolom ke-2) agar seluruh area provinsi terwarnai penuh.
+
+### Grafik 4: `Q4_Produksi_Per_Kapita` (Perbandingan Surplus vs Defisit Tahun 2025)
+1. Klik ikon **New Worksheet** di bar bawah, lalu ubah namanya menjadi **`Q4_Produksi_Per_Kapita`**.
+2. **Filter Khusus Tahun 2025:** Tarik **`tahun`** dari panel kiri dan lepaskan ke kotak **`Filters`** (di atas panel Marks). Pada jendela yang muncul, centang hanya **`2025`** lalu klik **OK**.
+3. Tarik **`Produksi per Kapita (kg/jiwa)`** ke kotak **`Columns`**, dan **`provinsi`** ke kotak **`Rows`**.
+4. Klik ikon **Sort Descending** di toolbar atas agar provinsi dengan surplus per kapita tertinggi berada di paling atas.
+5. Tarik **`Produksi per Kapita (kg/jiwa)`** ke kotak **`Color`** di panel Marks untuk membedakan gradasi warna provinsi surplus dan defisit.
+
+---
+
+## Tahap 3: Menggabungkan ke Dashboard & Menyimpan File Akhir
+1. Klik ikon **New Dashboard** di bar paling bawah (ikon kotak grid 4 bagian bertanda `+` di sebelah ikon New Worksheet), lalu ubah namanya menjadi **`Executive_Dashboard_Padi`**.
+2. Di panel kiri bawah bagian **Size**, klik tulisan `Desktop Browser (1000 x 800)` > ubah menjadi **Automatic** agar dashboard menyesuaikan ukuran layar penuh.
+3. Di panel kiri bagian **Sheets**, klik dua kali (**double-click**) secara berurutan: **`Q1_Tren_Produksi_Nasional`**, **`Q2_Kontribusi_Pulau`**, **`Q3_Peta_Produksi_Provinsi`**, dan **`Q4_Produksi_Per_Kapita`**.
+4. **Mengaktifkan Interaktivitas Klik:** Klik grafik peta (`Q3_Peta_Produksi_Provinsi`) di kanvas dashboard, lalu klik ikon **corong kecil (`Use as Filter`)** di pojok kanan atas bingkai peta tersebut. Sekarang saat satu provinsi di peta diklik, grafik lainnya otomatis terfilter.
+5. **Ekspor Gambar untuk GitHub:** Klik menu atas **Dashboard > Export Image...**, simpan ke dalam folder `assets/` dengan nama **`tableau_dashboard.png`**.
+6. **Simpan Workbook Final (`.twbx`):** Klik menu atas **File > Save As...**, pada kolom *Save as type* pilih **Tableau Packaged Workbook (`*.twbx`)**, beri nama **`dashboard_padi.twbx`** lalu klik **Save**.
